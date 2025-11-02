@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Weekly Meal Plan</title>
+  <link rel="manifest" href="manifest.json">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="Weekly Meal Plan">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <style>
+    :root { --radius: 14px; --pad: 14px; --maxw: 760px; }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; background:#0f1216; color:#f4f6f8; }
+    header { position: sticky; top:0; backdrop-filter: blur(7px); background: rgba(15,18,22,0.7); border-bottom:1px solid #232932; z-index:10; }
+    .wrap { max-width: var(--maxw); margin: 0 auto; padding: 10px var(--pad); }
+    h1 { font-size: 1.2rem; margin: 8px 0; }
+    .pill { display:inline-flex; align-items:center; gap:8px; padding:6px 12px; border:1px solid #2b3240; border-radius:999px; color:#cfe3ff; text-decoration:none; }
+    .grid { display:grid; gap:12px; }
+    .card { background:#151a22; border:1px solid #232932; border-radius: var(--radius); padding: var(--pad); }
+    .card h2 { margin: 0 0 6px; font-size:1rem; }
+    .meta { color:#b7c4d6; font-size:.9rem; }
+    .row { display:flex; gap:10px; align-items:center; }
+    .row > * { flex:1; }
+    input[type="date"], select, input[type="text"], textarea { width:100%; background:#0f1216; color:#e7eef7; border:1px solid #2b3240; border-radius:10px; padding:10px 12px; }
+    textarea { min-height: 64px; }
+    button { background:#2c6fed; color:#fff; border:none; border-radius:10px; padding:10px 14px; font-weight:600; }
+    button.ghost { background:transparent; color:#b7c4d6; border:1px solid #2b3240; }
+    .list { display:grid; gap:10px; }
+    .item { display:flex; justify-content:space-between; gap:10px; padding:10px 12px; background:#0f1216; border:1px solid #2b3240; border-radius:10px; }
+    .item-title { font-weight:600; }
+    .small { font-size:.9rem; color:#b7c4d6; }
+    .tabs { display:flex; gap:8px; margin: 10px 0; }
+    .tab { flex:1; text-align:center; padding:10px; border:1px solid #2b3240; border-radius:999px; color:#cfe3ff; text-decoration:none; cursor:pointer; }
+    .tab.active { background:#2c6fed; border-color:#2c6fed; color:#fff; }
+    .footer-space { height: 24px; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="wrap row" style="align-items:center;">
+      <h1 style="flex:0 0 auto;">🍽️ Weekly Meal Plan</h1>
+      <div style="flex:1"></div>
+      <a class="pill" href="#" id="installBtn" style="display:none;">Add to Home</a>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <div class="card">
+      <div class="row">
+        <div>
+          <div class="meta">Week starts (Sunday)</div>
+          <input type="date" id="weekStart">
+        </div>
+        <div style="flex:0 0 auto; align-self:flex-end;">
+          <button id="savePlan">Save</button>
+        </div>
+      </div>
+      <div class="small" style="margin-top:6px;">Covers <b>Sunday dinner → Friday lunch</b>. Edit any item below and tap Save.</div>
+    </div>
+
+    <div class="tabs">
+      <div class="tab active" data-tab="dinners">Dinners (Sun–Thu)</div>
+      <div class="tab" data-tab="lunches">Lunches (Mon–Fri)</div>
+      <div class="tab" data-tab="grocery">Grocery List</div>
+      <div class="tab" data-tab="export">Import/Export</div>
+    </div>
+
+    <section id="dinners" class="card">
+      <h2>Dinners</h2>
+      <div class="list" id="dinnerList"></div>
+      <div class="footer-space"></div>
+    </section>
+
+    <section id="lunches" class="card" style="display:none;">
+      <h2>Lunches (WFH)</h2>
+      <div class="list" id="lunchList"></div>
+      <div class="footer-space"></div>
+    </section>
+
+    <section id="grocery" class="card" style="display:none;">
+      <h2>Grocery List</h2>
+      <div id="grocerySections"></div>
+      <div style="margin-top:10px;" class="small">Tip: tap the checkboxes while shopping; your progress is saved.</div>
+    </section>
+
+    <section id="export" class="card" style="display:none;">
+      <h2>Import / Export</h2>
+      <div class="row">
+        <button class="ghost" id="exportBtn">Export JSON</button>
+        <button id="copyBtn">Copy</button>
+        <button class="ghost" id="resetBtn">Reset to Sample</button>
+      </div>
+      <textarea id="jsonBox" placeholder="Paste plan JSON here to import..."></textarea>
+      <div class="row">
+        <button id="importBtn">Import</button>
+      </div>
+      <div class="small">Your plan is stored locally on this device via localStorage.</div>
+    </section>
+  </main>
+
+  <script src="app.js"></script>
+  <script>
+    if ('serviceWorker' in navigator) { navigator.serviceWorker.register('./service-worker.js'); }
+    let deferredPrompt;
+    const installBtn = document.getElementById('installBtn');
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault(); deferredPrompt = e; installBtn.style.display = 'inline-flex';
+    });
+    installBtn?.addEventListener('click', async () => {
+      if (!deferredPrompt) return;
+      deferredPrompt.prompt();
+      await deferredPrompt.userChoice;
+      deferredPrompt = null;
+      installBtn.style.display = 'none';
+    });
+  </script>
+</body>
+</html>
